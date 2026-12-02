@@ -209,7 +209,13 @@ def house_workflow():
     ended = ("the last one (#%d) ended %.0f min ago, %s" % (done[0]["run_number"], idle, done[0]["conclusion"])
              if done else "it has never run")
     name = "%s (house members, council, keeper)" % HOUSE_WORKFLOW
-    if running:
+    # A run in progress says nothing about the house working: the last two finished runs must not
+    # both have failed (a house member out of NEAR fails every run while the schedule keeps going).
+    failed = [r for r in done[:2] if r["conclusion"] == "failure"]
+    if len(failed) == 2:
+        report(name, False, "the last two runs (#%d, #%d) failed; see their logs" % (
+            failed[0]["run_number"], failed[1]["run_number"]))
+    elif running:
         report(name, True, "run #%d in progress" % running[0]["run_number"])
     elif waiting and idle <= MAX_HOUSE_IDLE_MIN:
         report(name, True, "run #%d about to start; %s" % (waiting[0]["run_number"], ended))
