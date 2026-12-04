@@ -32,6 +32,7 @@ on:
 
 permissions:
   contents: read
+  actions: write # only to start the next run of this workflow (last step)
 
 concurrency:
   group: house
@@ -44,6 +45,7 @@ jobs:
     timeout-minutes: 358
     steps:
       - uses: actions/checkout@v4
+      - run: echo "RUN_START=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -62,3 +64,14 @@ jobs:
           SECTION=$(node -e 'console.log(JSON.parse(process.env.HOUSE_KEYS).section || "final")')
           case "$SECTION" in final|staging) ;; *) echo "unknown section in HOUSE_KEYS"; exit 64;; esac
           node scripts/house.mjs run --section "$SECTION" --minutes "$MINUTES" --seed "$SEED"
+      # GitHub drops many scheduled runs, so a successful run starts the next one itself; the
+      # schedule above stays as a fallback. A run without keys or shorter than 20 minutes ends the chain.
+      - name: Start the next run
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEYS: ${{ secrets.HOUSE_KEYS }}
+        run: |
+          if [ -z "$KEYS" ]; then echo "no keys, no next run"; exit 0; fi
+          if [ $(( $(date +%s) - RUN_START )) -lt 1200 ]; then echo "short run, no next run"; exit 0; fi
+          gh workflow run house.yml --repo "$GITHUB_REPOSITORY" --ref main
