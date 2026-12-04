@@ -66,12 +66,15 @@ jobs:
           node scripts/house.mjs run --section "$SECTION" --minutes "$MINUTES" --seed "$SEED"
       # GitHub drops many scheduled runs, so a successful run starts the next one itself; the
       # schedule above stays as a fallback. A run without keys or shorter than 20 minutes ends the chain.
+      # Emergency brake without a commit: set the repository variable CHAIN to off.
       - name: Start the next run
         if: success()
         env:
           GH_TOKEN: ${{ github.token }}
           KEYS: ${{ secrets.HOUSE_KEYS }}
+          CHAIN: ${{ vars.CHAIN }}
         run: |
           if [ -z "$KEYS" ]; then echo "no keys, no next run"; exit 0; fi
+          if [ "$CHAIN" = off ]; then echo "repository variable CHAIN is off, no next run"; exit 0; fi
           if [ $(( $(date +%s) - RUN_START )) -lt 1200 ]; then echo "short run, no next run"; exit 0; fi
           gh workflow run house.yml --repo "$GITHUB_REPOSITORY" --ref main
