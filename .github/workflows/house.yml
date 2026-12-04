@@ -21,7 +21,9 @@ name: House
 
 on:
   schedule:
-    - cron: '41 */6 * * *'
+    # Hourly, not every six hours: GitHub sometimes drops scheduled runs. With the concurrency group
+    # below, a trigger while a run is active waits behind it, so a dropped slot costs an hour at most.
+    - cron: '41 * * * *'
   workflow_dispatch:
     inputs:
       minutes:
